@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5f2">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Recortes">
+  <meta name="description" content="Crea memes y composiciones con tus fotos, directamente en tu dispositivo.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <title>Recortes</title>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Recortes, inicio"><span class="brand-icon">✂</span> Recortes</a>
+      <span class="privacy"><span></span> Tus fotos no salen de tu dispositivo</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">TU TALLER DE MEMES</p>
+      <h1>Una foto. Una idea.<br><span>Tu próximo meme.</span></h1>
+      <p>Elige una imagen, añade texto o pega otra foto encima.</p>
+    </section>
+
+    <section class="workspace" aria-label="Editor de memes">
+      <div class="editor-panel">
+        <div class="panel-heading"><div><span class="step">01</span><h2>Tu imagen</h2></div><span id="imageStatus" class="status">Esperando foto</span></div>
+        <label class="upload-button" for="basePicker"><span class="upload-icon">＋</span><span><b>Elegir foto</b><small>Usa una foto de tu iPhone</small></span><span class="chevron">›</span></label>
+        <input id="basePicker" type="file" accept="image/*" hidden>
+        <div id="stage" class="stage empty" aria-label="Vista previa del meme">
+          <div class="empty-state"><div class="empty-picture">▧</div><b>Tu lienzo está listo</b><span>Elige una foto para empezar</span></div>
+          <canvas id="canvas" hidden></canvas>
+          <div id="stickerLayer" class="sticker-layer"></div>
+        </div>
+        <div class="canvas-actions">
+          <button id="clearButton" class="text-button" disabled>Limpiar</button>
+          <button id="saveButton" class="primary-button" disabled><span>↓</span> Guardar imagen</button>
+        </div>
+      </div>
+
+      <aside class="controls">
+        <div class="panel-heading"><div><span class="step">02</span><h2>Personaliza</h2></div></div>
+        <div class="control-block">
+          <label class="field-label" for="topText">Texto de arriba</label>
+          <input id="topText" type="text" maxlength="80" placeholder="CUANDO DICES…" autocomplete="off">
+          <label class="field-label" for="bottomText">Texto de abajo</label>
+          <input id="bottomText" type="text" maxlength="80" placeholder="…PERO PASA ESTO" autocomplete="off">
+        </div>
+        <div class="divider"></div>
+        <div class="panel-heading sticker-heading"><div><span class="step">03</span><h2>Pega una foto</h2></div></div>
+        <label class="upload-button secondary-upload" for="stickerPicker"><span class="upload-icon">＋</span><span><b>Añadir recorte</b><small>Muévelo sobre tu imagen</small></span><span class="chevron">›</span></label>
+        <input id="stickerPicker" type="file" accept="image/*" hidden>
+        <div id="stickerTools" class="sticker-tools" hidden>
+          <label for="stickerSize">Tamaño del recorte <span id="sizeValue">25%</span></label>
+          <input id="stickerSize" type="range" min="10" max="70" value="25">
+          <button id="removeSticker" class="text-button">Quitar recorte</button>
+        </div>
+        <div class="tip"><span>✳</span><p><b>Consejo</b><br>Arrastra la foto pegada para cambiarla de lugar. Pellizca o usa el control para ajustar su tamaño.</p></div>
+        <button id="shareButton" class="share-button" disabled>Compartir meme <span>↗</span></button>
+      </aside>
+    </section>
+    <footer>Hecho para jugar con tus fotos. Todo se procesa en este dispositivo.</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

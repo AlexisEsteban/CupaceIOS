@@ -1,0 +1,12 @@
+RECORTES — versión web personal
+
+Incluye:
+- Creador de meme con texto superior e inferior.
+- Añadir una segunda foto como recorte movible y cambiar su tamaño.
+- Guardar el resultado como PNG o abrir la hoja de compartir del iPhone.
+- Diseño adaptable y archivos para instalar la web app en la pantalla de inicio.
+- Las imágenes se procesan localmente en el navegador.
+
+Para usarla en tu iPhone, la carpeta debe estar publicada en una dirección HTTPS. Al abrirla en Safari, usa Compartir > Añadir a pantalla de inicio. No hace falta instalar una app desde App Store.
+
+Para publicar una app web, los archivos se pueden alojar gratis en un servicio estático. Si prefieres mantenerla privada, se puede usar un enlace de acceso privado. La publicación requiere que tú controles la cuenta y el enlace.
