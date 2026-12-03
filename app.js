@@ -13,10 +13,24 @@ const status = document.querySelector('#imageStatus');
 const stickerTools = document.querySelector('#stickerTools');
 const stickerSize = document.querySelector('#stickerSize');
 const sizeValue = document.querySelector('#sizeValue');
+const cropModal = document.querySelector('#cropModal');
+const cropPreview = document.querySelector('#cropPreview');
+const cropViewport = document.querySelector('#cropViewport');
+const cropOverlay = document.querySelector('#cropOverlay');
+const cropBox = document.querySelector('#cropBox');
+const cropSize = document.querySelector('#cropSize');
+const cropSizeValue = document.querySelector('#cropSizeValue');
+const cropStatus = document.querySelector('#cropStatus');
+const detectFaceButton = document.querySelector('#detectFace');
 let baseImage = null;
 let stickerImage = null;
+let stickerSourceImage = null;
 let stickerNode = null;
 let stickerPosition = { x: 50, y: 50 };
+let stickerShape = 'square';
+let cropShape = 'square';
+let cropRect = null;
+let cropPointer = null;
 let objectUrls = [];
 
 function loadImage(file) {
@@ -50,19 +64,225 @@ stickerPicker.addEventListener('change', async () => {
   const file = stickerPicker.files?.[0];
   if (!file) return;
   try {
-    stickerImage = await loadImage(file);
-    stickerNode?.remove();
-    stickerNode = document.createElement('img');
-    stickerNode.className = 'sticker';
-    stickerNode.alt = 'Recorte movible';
-    stickerNode.src = stickerImage.src;
-    stickerNode.style.width = `${stickerSize.value}%`;
-    stickerLayer.append(stickerNode);
-    stickerTools.hidden = false;
-    positionSticker();
-    enableDrag(stickerNode);
-    draw();
+    stickerSourceImage = await loadImage(file);
+    openCropEditor(stickerSourceImage);
   } catch { status.textContent = 'No se pudo abrir el recorte'; }
+});
+
+function openCropEditor(image) {
+  cropPreview.src = image.src;
+  cropRect = createDefaultCrop(image);
+  cropShape = 'square';
+  setCropShape('square');
+  cropSize.value = '60';
+  cropSizeValue.textContent = '60%';
+  cropStatus.textContent = 'El recorte se prepara en este dispositivo.';
+  cropModal.hidden = false;
+  document.body.classList.add('crop-open');
+  requestAnimationFrame(syncCropBox);
+}
+
+function createDefaultCrop(image) {
+  const size = Math.min(image.naturalWidth, image.naturalHeight) * 0.6;
+  return {
+    x: (image.naturalWidth - size) / 2,
+    y: (image.naturalHeight - size) / 2,
+    size,
+  };
+}
+
+function syncCropBox() {
+  if (!stickerSourceImage || cropModal.hidden || !stickerSourceImage.naturalWidth) return;
+  const imageRect = cropPreview.getBoundingClientRect();
+  const viewportRect = cropViewport.getBoundingClientRect();
+  if (!imageRect.width || !imageRect.height) return;
+  cropOverlay.style.left = `${imageRect.left - viewportRect.left}px`;
+  cropOverlay.style.top = `${imageRect.top - viewportRect.top}px`;
+  cropOverlay.style.width = `${imageRect.width}px`;
+  cropOverlay.style.height = `${imageRect.height}px`;
+  cropBox.style.left = `${cropRect.x / stickerSourceImage.naturalWidth * 100}%`;
+  cropBox.style.top = `${cropRect.y / stickerSourceImage.naturalHeight * 100}%`;
+  cropBox.style.width = `${cropRect.size / stickerSourceImage.naturalWidth * 100}%`;
+  cropBox.style.height = `${cropRect.size / stickerSourceImage.naturalHeight * 100}%`;
+  cropBox.classList.toggle('circle', cropShape === 'circle');
+}
+
+function clampCropRect() {
+  const maxSize = Math.min(stickerSourceImage.naturalWidth, stickerSourceImage.naturalHeight);
+  cropRect.size = Math.max(1, Math.min(maxSize, cropRect.size));
+  cropRect.x = Math.max(0, Math.min(stickerSourceImage.naturalWidth - cropRect.size, cropRect.x));
+  cropRect.y = Math.max(0, Math.min(stickerSourceImage.naturalHeight - cropRect.size, cropRect.y));
+  syncCropBox();
+}
+
+cropPreview.addEventListener('load', syncCropBox);
+window.addEventListener('resize', syncCropBox);
+
+cropBox.addEventListener('pointerdown', event => {
+  if (!stickerSourceImage) return;
+  event.preventDefault();
+  const imageRect = cropPreview.getBoundingClientRect();
+  cropPointer = {
+    id: event.pointerId,
+    mode: event.target.closest('.crop-handle') ? 'resize' : 'move',
+    startX: event.clientX,
+    startY: event.clientY,
+    x: cropRect.x,
+    y: cropRect.y,
+    size: cropRect.size,
+    scaleX: stickerSourceImage.naturalWidth / imageRect.width,
+    scaleY: stickerSourceImage.naturalHeight / imageRect.height,
+  };
+  cropBox.setPointerCapture(event.pointerId);
+});
+
+cropBox.addEventListener('pointermove', event => {
+  if (!cropPointer || event.pointerId !== cropPointer.id) return;
+  const dx = (event.clientX - cropPointer.startX) * cropPointer.scaleX;
+  const dy = (event.clientY - cropPointer.startY) * cropPointer.scaleY;
+  if (cropPointer.mode === 'resize') {
+    const delta = (dx + dy) / 2;
+    const maxSize = Math.min(stickerSourceImage.naturalWidth, stickerSourceImage.naturalHeight);
+    const nextSize = Math.max(maxSize * 0.22, Math.min(maxSize, cropPointer.size + delta));
+    const centerX = cropPointer.x + cropPointer.size / 2;
+    const centerY = cropPointer.y + cropPointer.size / 2;
+    cropRect.size = nextSize;
+    cropRect.x = centerX - nextSize / 2;
+    cropRect.y = centerY - nextSize / 2;
+    updateCropSizeControl();
+  } else {
+    cropRect.x = cropPointer.x + dx;
+    cropRect.y = cropPointer.y + dy;
+  }
+  clampCropRect();
+});
+
+cropBox.addEventListener('pointerup', event => {
+  if (cropPointer?.id === event.pointerId) cropPointer = null;
+});
+cropBox.addEventListener('pointercancel', () => { cropPointer = null; });
+
+function updateCropSizeControl() {
+  const minDimension = Math.min(stickerSourceImage.naturalWidth, stickerSourceImage.naturalHeight);
+  const percent = Math.round(cropRect.size / minDimension * 100);
+  cropSize.value = String(percent);
+  cropSizeValue.textContent = `${percent}%`;
+}
+
+cropSize.addEventListener('input', () => {
+  if (!stickerSourceImage || !cropRect) return;
+  const minDimension = Math.min(stickerSourceImage.naturalWidth, stickerSourceImage.naturalHeight);
+  const centerX = cropRect.x + cropRect.size / 2;
+  const centerY = cropRect.y + cropRect.size / 2;
+  cropRect.size = minDimension * Number(cropSize.value) / 100;
+  cropRect.x = centerX - cropRect.size / 2;
+  cropRect.y = centerY - cropRect.size / 2;
+  cropSizeValue.textContent = `${cropSize.value}%`;
+  clampCropRect();
+});
+
+function setCropShape(shape) {
+  cropShape = shape;
+  document.querySelector('#squareShape').classList.toggle('active', shape === 'square');
+  document.querySelector('#circleShape').classList.toggle('active', shape === 'circle');
+  document.querySelector('#squareShape').setAttribute('aria-pressed', String(shape === 'square'));
+  document.querySelector('#circleShape').setAttribute('aria-pressed', String(shape === 'circle'));
+  syncCropBox();
+}
+
+document.querySelector('#squareShape').addEventListener('click', () => setCropShape('square'));
+document.querySelector('#circleShape').addEventListener('click', () => setCropShape('circle'));
+
+detectFaceButton.addEventListener('click', async () => {
+  if (!stickerSourceImage) return;
+  detectFaceButton.disabled = true;
+  cropStatus.textContent = 'Cargando el detector de rostro…';
+  try {
+    const { detectFaceBounds } = await import('./face-detection.js');
+    const detections = await detectFaceBounds(stickerSourceImage);
+    if (!detections.length) {
+      cropStatus.textContent = 'No encontré un rostro. Puedes mover y ajustar el marco manualmente.';
+      return;
+    }
+    const best = detections
+      .map(detection => ({
+        ...detection,
+        rank: detection.width * detection.height * (detection.score || 1),
+      }))
+      .sort((a, b) => b.rank - a.rank)[0];
+    const minDimension = Math.min(stickerSourceImage.naturalWidth, stickerSourceImage.naturalHeight);
+    const size = Math.max(
+      minDimension * 0.22,
+      Math.min(minDimension, Math.max(best.width, best.height) * 1.65),
+    );
+    const centerX = best.x + best.width / 2;
+    const centerY = best.y + best.height / 2;
+    cropRect = { x: centerX - size / 2, y: centerY - size / 2, size };
+    clampCropRect();
+    updateCropSizeControl();
+    cropStatus.textContent = detections.length > 1
+      ? `Encontré ${detections.length} rostros; seleccioné el más grande. Puedes ajustar el marco.`
+      : 'Rostro detectado. Ajusta el marco si quieres y usa el recorte.';
+  } catch {
+    cropStatus.textContent = 'No pude cargar la detección automática. El recorte manual sigue disponible.';
+  } finally {
+    detectFaceButton.disabled = false;
+  }
+});
+
+function closeCropEditor() {
+  cropModal.hidden = true;
+  document.body.classList.remove('crop-open');
+  cropPreview.removeAttribute('src');
+  stickerSourceImage = null;
+  cropRect = null;
+  cropPointer = null;
+  stickerPicker.value = '';
+}
+
+document.querySelector('#closeCrop').addEventListener('click', closeCropEditor);
+document.querySelector('#cancelCrop').addEventListener('click', closeCropEditor);
+cropModal.addEventListener('click', event => {
+  if (event.target === cropModal) closeCropEditor();
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !cropModal.hidden) closeCropEditor();
+});
+
+document.querySelector('#applyCrop').addEventListener('click', async () => {
+  if (!stickerSourceImage || !cropRect) return;
+  const output = document.createElement('canvas');
+  const side = Math.round(cropRect.size);
+  output.width = side;
+  output.height = side;
+  const outputContext = output.getContext('2d');
+  if (cropShape === 'circle') {
+    outputContext.beginPath();
+    outputContext.arc(side / 2, side / 2, side / 2, 0, Math.PI * 2);
+    outputContext.clip();
+  }
+  outputContext.drawImage(
+    stickerSourceImage,
+    cropRect.x, cropRect.y, cropRect.size, cropRect.size,
+    0, 0, side, side,
+  );
+  const cropped = new Image();
+  cropped.src = output.toDataURL('image/png');
+  await cropped.decode();
+  stickerImage = cropped;
+  stickerShape = cropShape;
+  closeCropEditor();
+  stickerNode?.remove();
+  stickerNode = document.createElement('img');
+  stickerNode.className = `sticker ${stickerShape}`;
+  stickerNode.alt = 'Recorte movible';
+  stickerNode.src = stickerImage.src;
+  stickerNode.style.width = `${stickerSize.value}%`;
+  stickerLayer.append(stickerNode);
+  stickerTools.hidden = false;
+  positionSticker();
+  enableDrag(stickerNode);
+  draw();
 });
 
 function positionSticker() {
@@ -199,6 +419,7 @@ shareButton.addEventListener('click', async () => {
 });
 
 clearButton.addEventListener('click', () => {
+  if (!cropModal.hidden) closeCropEditor();
   baseImage = null;
   stickerImage = null;
   stickerNode?.remove();

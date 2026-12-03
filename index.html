@@ -52,7 +52,7 @@
         </div>
         <div class="divider"></div>
         <div class="panel-heading sticker-heading"><div><span class="step">03</span><h2>Pega una foto</h2></div></div>
-        <label class="upload-button secondary-upload" for="stickerPicker"><span class="upload-icon">＋</span><span><b>Añadir recorte</b><small>Muévelo sobre tu imagen</small></span><span class="chevron">›</span></label>
+        <label class="upload-button secondary-upload" for="stickerPicker"><span class="upload-icon">＋</span><span><b>Elegir foto para recortar</b><small>Ajusta el marco o detecta un rostro</small></span><span class="chevron">›</span></label>
         <input id="stickerPicker" type="file" accept="image/*" hidden>
         <div id="stickerTools" class="sticker-tools" hidden>
           <label for="stickerSize">Tamaño del recorte <span id="sizeValue">25%</span></label>
@@ -63,6 +63,39 @@
         <button id="shareButton" class="share-button" disabled>Compartir meme <span>↗</span></button>
       </aside>
     </section>
+    <div id="cropModal" class="crop-modal" hidden>
+      <section class="crop-dialog" role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+        <header class="crop-header">
+          <div><p class="eyebrow">TU RECORTE</p><h2 id="cropTitle">Ajusta el rostro</h2></div>
+          <button id="closeCrop" class="close-crop" aria-label="Cerrar">×</button>
+        </header>
+        <p class="crop-intro">Arrastra el marco sobre la parte que quieres conservar.</p>
+        <div id="cropViewport" class="crop-viewport">
+          <img id="cropPreview" alt="Foto que vas a recortar">
+          <div id="cropOverlay" class="crop-overlay">
+            <div id="cropBox" class="crop-box">
+              <span class="crop-grid"></span>
+              <span class="crop-handle" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+        <div class="crop-actions-row">
+          <button id="detectFace" class="detect-button"><span>✳</span> Detectar rostro</button>
+          <div class="shape-switch" role="group" aria-label="Forma del recorte">
+            <button id="squareShape" class="shape-option active" aria-pressed="true">Cuadrado</button>
+            <button id="circleShape" class="shape-option" aria-pressed="false">Circular</button>
+          </div>
+        </div>
+        <label class="crop-size-label" for="cropSize"><span>Tamaño del marco</span><span id="cropSizeValue">60%</span></label>
+        <input id="cropSize" class="crop-size" type="range" min="22" max="100" value="60">
+        <p class="crop-privacy">La detección descarga un modelo al usarla; tu foto se procesa en el iPhone y no se sube.</p>
+        <p id="cropStatus" class="crop-status" role="status">El recorte se prepara en este dispositivo.</p>
+        <div class="crop-footer">
+          <button id="cancelCrop" class="text-button">Cancelar</button>
+          <button id="applyCrop" class="primary-button">Usar este recorte</button>
+        </div>
+      </section>
+    </div>
     <footer>Hecho para jugar con tus fotos. Todo se procesa en este dispositivo.</footer>
   </main>
   <script src="app.js"></script>
