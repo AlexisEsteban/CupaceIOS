@@ -111,7 +111,7 @@ function updateTextOverlay() {
     node.style.color = settings.color;
     node.style.setProperty('--text-color', settings.color);
     const layerWidth = textLayer.getBoundingClientRect().width;
-    node.style.fontSize = `${Math.max(15, Math.min(58, layerWidth * 0.075 * settings.size / 100))}px`;
+    node.style.fontSize = `${Math.max(15, layerWidth * 0.075 * settings.size / 100)}px`;
     node.style.webkitTextStroke = settings.design === 'outline' ? '1.8px #151515' : '0';
     node.style.paintOrder = 'stroke fill';
     node.style.textShadow = settings.design === 'shadow'
@@ -186,7 +186,6 @@ function enableTextDrag(node, key) {
       y: textSettings[key].y,
     };
     node.setPointerCapture(event.pointerId);
-    draw(false);
   });
   node.addEventListener('pointermove', event => {
     if (!pointer || event.pointerId !== pointer.id) return;
@@ -520,7 +519,7 @@ document.querySelector('#removeSticker').addEventListener('click', () => {
   draw();
 });
 
-function draw(includeCaptions = true) {
+function draw() {
   if (!baseImage) return;
   canvas.width = baseImage.naturalWidth;
   canvas.height = baseImage.naturalHeight;
@@ -539,22 +538,18 @@ function draw(includeCaptions = true) {
     ctx.drawImage(stickerImage, x, y, width, height);
     ctx.restore();
   }
-  if (includeCaptions) {
-    drawCaption(topText.value, 'top');
-    drawCaption(bottomText.value, 'bottom');
-  }
   requestAnimationFrame(syncStickerLayer);
 }
 
 window.addEventListener('resize', syncStickerLayer);
 
-function wrapCaption(text, maxWidth) {
+function wrapCaption(text, maxWidth, context = ctx) {
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = '';
   for (const word of words) {
     const candidate = line ? `${line} ${word}` : word;
-    if (line && ctx.measureText(candidate).width > maxWidth) {
+    if (line && context.measureText(candidate).width > maxWidth) {
       lines.push(line);
       line = word;
     } else {
@@ -576,61 +571,68 @@ function roundedRect(context, x, y, width, height, radius) {
   context.closePath();
 }
 
-function drawCaption(text, key) {
+function drawCaption(context, width, height, text, key) {
   const clean = text.trim().toLocaleUpperCase('es');
   if (!clean) return;
   const settings = textSettings[key];
-  const maxWidth = canvas.width * .9;
-  let fontSize = Math.max(24, canvas.width * .075 * settings.size / 100);
+  const maxWidth = width * .9;
+  let fontSize = Math.max(24, width * .075 * settings.size / 100);
   let lines = [];
   const font = textFonts[settings.font];
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.font = `${font.weight} ${fontSize}px ${font.canvas}`;
-  lines = wrapCaption(clean, maxWidth);
-  while (lines.some(line => ctx.measureText(line).width > maxWidth) && fontSize > 14) {
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineJoin = 'round';
+  context.font = `${font.weight} ${fontSize}px ${font.canvas}`;
+  lines = wrapCaption(clean, maxWidth, context);
+  while (lines.some(line => context.measureText(line).width > maxWidth) && fontSize > 14) {
     fontSize -= 2;
-    ctx.font = `${font.weight} ${fontSize}px ${font.canvas}`;
-    lines = wrapCaption(clean, maxWidth);
+    context.font = `${font.weight} ${fontSize}px ${font.canvas}`;
+    lines = wrapCaption(clean, maxWidth, context);
   }
   const lineHeight = fontSize * 1.1;
-  const x = canvas.width * settings.x / 100;
-  const centerY = canvas.height * settings.y / 100;
+  const x = width * settings.x / 100;
+  const centerY = height * settings.y / 100;
   const firstY = centerY - (lines.length - 1) * lineHeight / 2;
-  const lineWidths = lines.map(line => ctx.measureText(line).width);
+  const lineWidths = lines.map(line => context.measureText(line).width);
   const blockWidth = Math.max(...lineWidths, fontSize);
   const blockHeight = lines.length * lineHeight;
 
   if (settings.design === 'label') {
     const padX = fontSize * .3;
     const padY = fontSize * .18;
-    ctx.save();
-    ctx.fillStyle = 'rgba(18,18,18,.78)';
-    roundedRect(ctx, x - blockWidth / 2 - padX, centerY - blockHeight / 2 - padY,
+    context.save();
+    context.fillStyle = 'rgba(18,18,18,.78)';
+    roundedRect(context, x - blockWidth / 2 - padX, centerY - blockHeight / 2 - padY,
       blockWidth + padX * 2, blockHeight + padY * 2, fontSize * .18);
-    ctx.fill();
-    ctx.restore();
+    context.fill();
+    context.restore();
   }
 
-  ctx.save();
-  ctx.fillStyle = settings.color;
-  ctx.strokeStyle = '#151515';
-  ctx.lineWidth = Math.max(3, fontSize * .12);
-  ctx.shadowColor = settings.design === 'neon' ? settings.color : '#000';
-  ctx.shadowBlur = settings.design === 'neon' ? fontSize * .55 : settings.design === 'shadow' ? fontSize * .18 : 0;
-  ctx.shadowOffsetX = settings.design === 'shadow' ? fontSize * .06 : 0;
-  ctx.shadowOffsetY = settings.design === 'shadow' ? fontSize * .08 : 0;
+  context.save();
+  context.fillStyle = settings.color;
+  context.strokeStyle = '#151515';
+  context.lineWidth = Math.max(3, fontSize * .12);
+  context.shadowColor = settings.design === 'neon' ? settings.color : '#000';
+  context.shadowBlur = settings.design === 'neon' ? fontSize * .55 : settings.design === 'shadow' ? fontSize * .18 : 0;
+  context.shadowOffsetX = settings.design === 'shadow' ? fontSize * .06 : 0;
+  context.shadowOffsetY = settings.design === 'shadow' ? fontSize * .08 : 0;
   for (let index = 0; index < lines.length; index++) {
     const y = firstY + index * lineHeight;
-    if (settings.design === 'outline') ctx.strokeText(lines[index], x, y, maxWidth);
-    ctx.fillText(lines[index], x, y, maxWidth);
+    if (settings.design === 'outline') context.strokeText(lines[index], x, y, maxWidth);
+    context.fillText(lines[index], x, y, maxWidth);
   }
-  ctx.restore();
+  context.restore();
 }
 
 function exportBlob() {
-  return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+  const output = document.createElement('canvas');
+  output.width = canvas.width;
+  output.height = canvas.height;
+  const outputContext = output.getContext('2d');
+  outputContext.drawImage(canvas, 0, 0);
+  drawCaption(outputContext, output.width, output.height, topText.value, 'top');
+  drawCaption(outputContext, output.width, output.height, bottomText.value, 'bottom');
+  return new Promise(resolve => output.toBlob(resolve, 'image/png'));
 }
 
 saveButton.addEventListener('click', async () => {

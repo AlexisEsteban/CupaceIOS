@@ -1,5 +1,5 @@
-const CACHE = 'recortes-v6';
-const FILES = ['./', './index.html', './styles.css?v=dragfix1', './app.js?v=dragfix1', './face-detection.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'recortes-v7';
+const FILES = ['./', './index.html', './styles.css?v=single-preview-1', './app.js?v=single-preview-1', './face-detection.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => {
