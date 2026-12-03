@@ -186,6 +186,7 @@ function enableTextDrag(node, key) {
       y: textSettings[key].y,
     };
     node.setPointerCapture(event.pointerId);
+    draw(false);
   });
   node.addEventListener('pointermove', event => {
     if (!pointer || event.pointerId !== pointer.id) return;
@@ -199,7 +200,11 @@ function enableTextDrag(node, key) {
     pointer = null;
     draw();
   });
-  node.addEventListener('pointercancel', () => { pointer = null; });
+  node.addEventListener('pointercancel', () => {
+    if (!pointer) return;
+    pointer = null;
+    draw();
+  });
   node.addEventListener('keydown', event => {
     const moves = {
       ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
@@ -515,7 +520,7 @@ document.querySelector('#removeSticker').addEventListener('click', () => {
   draw();
 });
 
-function draw() {
+function draw(includeCaptions = true) {
   if (!baseImage) return;
   canvas.width = baseImage.naturalWidth;
   canvas.height = baseImage.naturalHeight;
@@ -534,8 +539,10 @@ function draw() {
     ctx.drawImage(stickerImage, x, y, width, height);
     ctx.restore();
   }
-  drawCaption(topText.value, 'top');
-  drawCaption(bottomText.value, 'bottom');
+  if (includeCaptions) {
+    drawCaption(topText.value, 'top');
+    drawCaption(bottomText.value, 'bottom');
+  }
   requestAnimationFrame(syncStickerLayer);
 }
 
