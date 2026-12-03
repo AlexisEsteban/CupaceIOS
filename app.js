@@ -4,8 +4,15 @@ const canvas = document.querySelector('#canvas');
 const ctx = canvas.getContext('2d');
 const stage = document.querySelector('#stage');
 const stickerLayer = document.querySelector('#stickerLayer');
+const textLayer = document.querySelector('#textLayer');
 const topText = document.querySelector('#topText');
 const bottomText = document.querySelector('#bottomText');
+const textTarget = document.querySelector('#textTarget');
+const textFont = document.querySelector('#textFont');
+const textDesign = document.querySelector('#textDesign');
+const textColor = document.querySelector('#textColor');
+const textSize = document.querySelector('#textSize');
+const textSizeValue = document.querySelector('#textSizeValue');
 const saveButton = document.querySelector('#saveButton');
 const shareButton = document.querySelector('#shareButton');
 const clearButton = document.querySelector('#clearButton');
@@ -31,7 +38,37 @@ let stickerShape = 'square';
 let cropShape = 'square';
 let cropRect = null;
 let cropPointer = null;
+let activeTextKey = 'top';
+const textFonts = {
+  impact: { css: 'Impact, "Arial Black", sans-serif', canvas: 'Impact, "Arial Black", sans-serif', weight: 900 },
+  heavy: { css: '"Arial Black", Arial, sans-serif', canvas: '"Arial Black", Arial, sans-serif', weight: 900 },
+  serif: { css: 'Georgia, serif', canvas: 'Georgia, serif', weight: 700 },
+  typewriter: { css: '"Courier New", monospace', canvas: '"Courier New", monospace', weight: 700 },
+  rounded: { css: '"Trebuchet MS", Arial, sans-serif', canvas: '"Trebuchet MS", Arial, sans-serif', weight: 800 },
+};
+const textSettings = {
+  top: { x: 50, y: 12, font: 'impact', design: 'outline', color: '#ffffff', size: 100 },
+  bottom: { x: 50, y: 88, font: 'impact', design: 'outline', color: '#ffffff', size: 100 },
+};
 let objectUrls = [];
+const textNodes = {
+  top: createTextNode('top'),
+  bottom: createTextNode('bottom'),
+};
+
+function createTextNode(key) {
+  const node = document.createElement('div');
+  node.className = 'meme-text';
+  node.dataset.textKey = key;
+  node.hidden = true;
+  node.setAttribute('role', 'button');
+  node.tabIndex = 0;
+  node.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown ArrowLeft ArrowRight');
+  node.setAttribute('aria-label', key === 'top' ? 'Mover texto de arriba' : 'Mover texto de abajo');
+  textLayer.append(node);
+  enableTextDrag(node, key);
+  return node;
+}
 
 function loadImage(file) {
   return new Promise((resolve, reject) => {
@@ -41,6 +78,141 @@ function loadImage(file) {
     image.onload = () => resolve(image);
     image.onerror = reject;
     image.src = url;
+  });
+}
+
+function updateTextControls() {
+  const settings = textSettings[activeTextKey];
+  textTarget.value = activeTextKey;
+  textFont.value = settings.font;
+  textDesign.value = settings.design;
+  textColor.value = settings.color;
+  textSize.value = String(settings.size);
+  textSizeValue.textContent = `${settings.size}%`;
+  document.querySelectorAll('.color-swatch').forEach(button => {
+    button.classList.toggle('selected', button.dataset.color.toLowerCase() === settings.color.toLowerCase());
+  });
+  updateTextOverlay();
+}
+
+function updateTextOverlay() {
+  for (const key of ['top', 'bottom']) {
+    const node = textNodes[key];
+    const input = key === 'top' ? topText : bottomText;
+    const settings = textSettings[key];
+    const content = input.value.trim().toLocaleUpperCase('es');
+    node.hidden = !baseImage || !content;
+    node.textContent = content;
+    node.className = `meme-text ${settings.design}${key === activeTextKey ? ' active' : ''}`;
+    node.style.left = `${settings.x}%`;
+    node.style.top = `${settings.y}%`;
+    node.style.fontFamily = textFonts[settings.font].css;
+    node.style.fontWeight = textFonts[settings.font].weight;
+    node.style.color = settings.color;
+    node.style.setProperty('--text-color', settings.color);
+    const layerWidth = textLayer.getBoundingClientRect().width;
+    node.style.fontSize = `${Math.max(15, Math.min(58, layerWidth * 0.075 * settings.size / 100))}px`;
+    node.style.webkitTextStroke = settings.design === 'outline' ? '1.8px #151515' : '0';
+    node.style.paintOrder = 'stroke fill';
+    node.style.textShadow = settings.design === 'shadow'
+      ? '2px 3px 3px #000b'
+      : settings.design === 'neon'
+        ? `0 0 5px ${settings.color}, 0 0 15px ${settings.color}`
+        : settings.design === 'outline' ? '2px 2px 0 #151515' : 'none';
+  }
+}
+
+function setActiveText(key) {
+  activeTextKey = key;
+  updateTextControls();
+}
+
+function applyTextControlChanges() {
+  const settings = textSettings[activeTextKey];
+  settings.font = textFont.value;
+  settings.design = textDesign.value;
+  settings.color = textColor.value;
+  settings.size = Number(textSize.value);
+  textSizeValue.textContent = `${settings.size}%`;
+  updateTextControls();
+  draw();
+}
+
+textTarget.addEventListener('change', () => setActiveText(textTarget.value));
+textFont.addEventListener('change', applyTextControlChanges);
+textDesign.addEventListener('change', applyTextControlChanges);
+textColor.addEventListener('input', () => {
+  textSettings[activeTextKey].color = textColor.value;
+  updateTextControls();
+  draw();
+});
+textSize.addEventListener('input', () => {
+  textSettings[activeTextKey].size = Number(textSize.value);
+  textSizeValue.textContent = `${textSize.value}%`;
+  updateTextControls();
+  draw();
+});
+document.querySelectorAll('.color-swatch').forEach(button => {
+  button.addEventListener('click', () => {
+    textColor.value = button.dataset.color;
+    textSettings[activeTextKey].color = button.dataset.color;
+    updateTextControls();
+    draw();
+  });
+});
+document.querySelector('#centerText').addEventListener('click', () => {
+  textSettings[activeTextKey].x = 50;
+  textSettings[activeTextKey].y = activeTextKey === 'top' ? 12 : 88;
+  updateTextOverlay();
+  draw();
+});
+
+topText.addEventListener('focus', () => setActiveText('top'));
+bottomText.addEventListener('focus', () => setActiveText('bottom'));
+topText.addEventListener('input', () => { setActiveText('top'); draw(); });
+bottomText.addEventListener('input', () => { setActiveText('bottom'); draw(); });
+
+function enableTextDrag(node, key) {
+  let pointer = null;
+  node.addEventListener('pointerdown', event => {
+    if (node.hidden) return;
+    event.preventDefault();
+    setActiveText(key);
+    pointer = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: textSettings[key].x,
+      y: textSettings[key].y,
+    };
+    node.setPointerCapture(event.pointerId);
+  });
+  node.addEventListener('pointermove', event => {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    const rect = textLayer.getBoundingClientRect();
+    textSettings[key].x = Math.max(5, Math.min(95, pointer.x + (event.clientX - pointer.startX) / rect.width * 100));
+    textSettings[key].y = Math.max(5, Math.min(95, pointer.y + (event.clientY - pointer.startY) / rect.height * 100));
+    updateTextOverlay();
+  });
+  node.addEventListener('pointerup', event => {
+    if (pointer?.id !== event.pointerId) return;
+    pointer = null;
+    draw();
+  });
+  node.addEventListener('pointercancel', () => { pointer = null; });
+  node.addEventListener('keydown', event => {
+    const moves = {
+      ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
+    };
+    const move = moves[event.key];
+    if (!move) return;
+    event.preventDefault();
+    setActiveText(key);
+    const step = event.shiftKey ? 5 : 1;
+    textSettings[key].x = Math.max(5, Math.min(95, textSettings[key].x + move[0] * step));
+    textSettings[key].y = Math.max(5, Math.min(95, textSettings[key].y + move[1] * step));
+    updateTextOverlay();
+    draw();
   });
 }
 
@@ -295,10 +467,13 @@ function syncStickerLayer() {
   if (canvas.hidden) return;
   const stageRect = stage.getBoundingClientRect();
   const canvasRect = canvas.getBoundingClientRect();
-  stickerLayer.style.left = `${canvasRect.left - stageRect.left}px`;
-  stickerLayer.style.top = `${canvasRect.top - stageRect.top}px`;
-  stickerLayer.style.width = `${canvasRect.width}px`;
-  stickerLayer.style.height = `${canvasRect.height}px`;
+  for (const layer of [stickerLayer, textLayer]) {
+    layer.style.left = `${canvasRect.left - stageRect.left}px`;
+    layer.style.top = `${canvasRect.top - stageRect.top}px`;
+    layer.style.width = `${canvasRect.width}px`;
+    layer.style.height = `${canvasRect.height}px`;
+  }
+  updateTextOverlay();
 }
 
 function enableDrag(element) {
@@ -366,30 +541,86 @@ function draw() {
 
 window.addEventListener('resize', syncStickerLayer);
 
-function drawCaption(text, placement) {
-  const clean = text.trim().toLocaleUpperCase('es');
-  if (!clean) return;
-  const padding = canvas.width * .055;
-  const maxWidth = canvas.width - padding * 2;
-  let fontSize = Math.max(canvas.width * .075, 24);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = placement === 'top' ? 'top' : 'bottom';
-  ctx.lineJoin = 'round';
-  ctx.font = `900 ${fontSize}px Impact, "Arial Black", sans-serif`;
-  while (ctx.measureText(clean).width > maxWidth && fontSize > 14) {
-    fontSize -= 2;
-    ctx.font = `900 ${fontSize}px Impact, "Arial Black", sans-serif`;
+function wrapCaption(text, maxWidth) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
   }
-  ctx.lineWidth = Math.max(3, fontSize * .12);
-  ctx.strokeStyle = '#111';
-  ctx.fillStyle = '#fff';
-  const y = placement === 'top' ? padding * .75 : canvas.height - padding * .75;
-  ctx.strokeText(clean, canvas.width / 2, y, maxWidth);
-  ctx.fillText(clean, canvas.width / 2, y, maxWidth);
+  if (line) lines.push(line);
+  return lines;
 }
 
-topText.addEventListener('input', draw);
-bottomText.addEventListener('input', draw);
+function roundedRect(context, x, y, width, height, radius) {
+  const r = Math.min(radius, width / 2, height / 2);
+  context.beginPath();
+  context.moveTo(x + r, y);
+  context.arcTo(x + width, y, x + width, y + height, r);
+  context.arcTo(x + width, y + height, x, y + height, r);
+  context.arcTo(x, y + height, x, y, r);
+  context.arcTo(x, y, x + width, y, r);
+  context.closePath();
+}
+
+function drawCaption(text, key) {
+  const clean = text.trim().toLocaleUpperCase('es');
+  if (!clean) return;
+  const settings = textSettings[key];
+  const maxWidth = canvas.width * .9;
+  let fontSize = Math.max(24, canvas.width * .075 * settings.size / 100);
+  let lines = [];
+  const font = textFonts[settings.font];
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.font = `${font.weight} ${fontSize}px ${font.canvas}`;
+  lines = wrapCaption(clean, maxWidth);
+  while (lines.some(line => ctx.measureText(line).width > maxWidth) && fontSize > 14) {
+    fontSize -= 2;
+    ctx.font = `${font.weight} ${fontSize}px ${font.canvas}`;
+    lines = wrapCaption(clean, maxWidth);
+  }
+  const lineHeight = fontSize * 1.1;
+  const x = canvas.width * settings.x / 100;
+  const centerY = canvas.height * settings.y / 100;
+  const firstY = centerY - (lines.length - 1) * lineHeight / 2;
+  const lineWidths = lines.map(line => ctx.measureText(line).width);
+  const blockWidth = Math.max(...lineWidths, fontSize);
+  const blockHeight = lines.length * lineHeight;
+
+  if (settings.design === 'label') {
+    const padX = fontSize * .3;
+    const padY = fontSize * .18;
+    ctx.save();
+    ctx.fillStyle = 'rgba(18,18,18,.78)';
+    roundedRect(ctx, x - blockWidth / 2 - padX, centerY - blockHeight / 2 - padY,
+      blockWidth + padX * 2, blockHeight + padY * 2, fontSize * .18);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.fillStyle = settings.color;
+  ctx.strokeStyle = '#151515';
+  ctx.lineWidth = Math.max(3, fontSize * .12);
+  ctx.shadowColor = settings.design === 'neon' ? settings.color : '#000';
+  ctx.shadowBlur = settings.design === 'neon' ? fontSize * .55 : settings.design === 'shadow' ? fontSize * .18 : 0;
+  ctx.shadowOffsetX = settings.design === 'shadow' ? fontSize * .06 : 0;
+  ctx.shadowOffsetY = settings.design === 'shadow' ? fontSize * .08 : 0;
+  for (let index = 0; index < lines.length; index++) {
+    const y = firstY + index * lineHeight;
+    if (settings.design === 'outline') ctx.strokeText(lines[index], x, y, maxWidth);
+    ctx.fillText(lines[index], x, y, maxWidth);
+  }
+  ctx.restore();
+}
 
 function exportBlob() {
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -436,6 +667,7 @@ clearButton.addEventListener('click', () => {
   saveButton.disabled = true;
   shareButton.disabled = true;
   clearButton.disabled = true;
+  updateTextOverlay();
 });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

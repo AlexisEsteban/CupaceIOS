@@ -35,6 +35,7 @@
           <div class="empty-state"><div class="empty-picture">▧</div><b>Tu lienzo está listo</b><span>Elige una foto para empezar</span></div>
           <canvas id="canvas" hidden></canvas>
           <div id="stickerLayer" class="sticker-layer"></div>
+          <div id="textLayer" class="text-layer" aria-label="Textos movibles del meme"></div>
         </div>
         <div class="canvas-actions">
           <button id="clearButton" class="text-button" disabled>Limpiar</button>
@@ -49,6 +50,47 @@
           <input id="topText" type="text" maxlength="80" placeholder="CUANDO DICES…" autocomplete="off">
           <label class="field-label" for="bottomText">Texto de abajo</label>
           <input id="bottomText" type="text" maxlength="80" placeholder="…PERO PASA ESTO" autocomplete="off">
+        </div>
+        <div class="text-style-panel">
+          <label class="field-label" for="textTarget">Personalizar texto</label>
+          <select id="textTarget" class="style-select">
+            <option value="top">Texto de arriba</option>
+            <option value="bottom">Texto de abajo</option>
+          </select>
+          <div class="style-pair">
+            <div>
+              <label class="field-label" for="textFont">Fuente</label>
+              <select id="textFont" class="style-select">
+                <option value="impact">Clásica</option>
+                <option value="heavy">Gruesa</option>
+                <option value="serif">Serif</option>
+                <option value="typewriter">Máquina</option>
+                <option value="rounded">Redondeada</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="textDesign">Diseño</label>
+              <select id="textDesign" class="style-select">
+                <option value="outline">Contorno</option>
+                <option value="shadow">Sombra</option>
+                <option value="label">Etiqueta</option>
+                <option value="neon">Neón</option>
+              </select>
+            </div>
+          </div>
+          <label class="field-label">Color de letra</label>
+          <div class="color-row" role="group" aria-label="Colores de letra">
+            <button class="color-swatch" type="button" data-color="#ffffff" aria-label="Blanco"></button>
+            <button class="color-swatch" type="button" data-color="#171717" aria-label="Negro"></button>
+            <button class="color-swatch" type="button" data-color="#ffe34d" aria-label="Amarillo"></button>
+            <button class="color-swatch" type="button" data-color="#ff7192" aria-label="Rosado"></button>
+            <button class="color-swatch" type="button" data-color="#6fe3bc" aria-label="Verde agua"></button>
+            <button class="color-swatch" type="button" data-color="#75adff" aria-label="Azul"></button>
+            <label class="custom-color" aria-label="Elegir otro color"><input id="textColor" type="color" value="#ffffff"></label>
+          </div>
+          <label class="size-label" for="textSize"><span>Tamaño</span><span id="textSizeValue">100%</span></label>
+          <input id="textSize" class="style-range" type="range" min="60" max="150" value="100">
+          <button id="centerText" class="text-button center-text-button" type="button">Centrar este texto</button>
         </div>
         <div class="divider"></div>
         <div class="panel-heading sticker-heading"><div><span class="step">03</span><h2>Pega una foto</h2></div></div>

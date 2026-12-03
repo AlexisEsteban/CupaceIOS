@@ -5,6 +5,7 @@ Incluye:
 - Recorte manual cuadrado o circular: arrastra el marco y cambia su tamaño.
 - Detección automática del rostro más grande y ajuste manual del resultado.
 - Añadir el recorte a la composición, moverlo y cambiar su tamaño.
+- Elegir fuente, color, diseño y tamaño para cada texto; arrastrar o ajustar su posición con las flechas.
 - Guardar el resultado como PNG o abrir la hoja de compartir del iPhone.
 - Diseño adaptable y archivos para instalar la web app en la pantalla de inicio.
 - Las imágenes se procesan localmente en el navegador.
