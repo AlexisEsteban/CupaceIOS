@@ -21,12 +21,15 @@ const stickerTools = document.querySelector('#stickerTools');
 const stickerSize = document.querySelector('#stickerSize');
 const sizeValue = document.querySelector('#sizeValue');
 const cropModal = document.querySelector('#cropModal');
+const cropIntro = document.querySelector('.crop-intro');
 const cropPreview = document.querySelector('#cropPreview');
 const cropViewport = document.querySelector('#cropViewport');
 const cropOverlay = document.querySelector('#cropOverlay');
 const cropBox = document.querySelector('#cropBox');
+const lassoCanvas = document.querySelector('#lassoCanvas');
 const cropSize = document.querySelector('#cropSize');
 const cropSizeValue = document.querySelector('#cropSizeValue');
+const cropSizeLabel = document.querySelector('.crop-size-label');
 const cropStatus = document.querySelector('#cropStatus');
 const detectFaceButton = document.querySelector('#detectFace');
 let baseImage = null;
@@ -38,6 +41,8 @@ let stickerShape = 'square';
 let cropShape = 'square';
 let cropRect = null;
 let cropPointer = null;
+let lassoPointerId = null;
+let lassoPath = [];
 let activeTextKey = 'top';
 const textFonts = {
   impact: { css: 'Impact, "Arial Black", sans-serif', canvas: 'Impact, "Arial Black", sans-serif', weight: 900 },
@@ -248,6 +253,7 @@ stickerPicker.addEventListener('change', async () => {
 function openCropEditor(image) {
   cropPreview.src = image.src;
   cropRect = createDefaultCrop(image);
+  lassoPath = [];
   cropShape = 'square';
   setCropShape('square');
   cropSize.value = '60';
@@ -276,11 +282,19 @@ function syncCropBox() {
   cropOverlay.style.top = `${imageRect.top - viewportRect.top}px`;
   cropOverlay.style.width = `${imageRect.width}px`;
   cropOverlay.style.height = `${imageRect.height}px`;
+  const pixelRatio = Math.max(1, window.devicePixelRatio || 1);
+  const lassoWidth = Math.round(imageRect.width * pixelRatio);
+  const lassoHeight = Math.round(imageRect.height * pixelRatio);
+  if (lassoCanvas.width !== lassoWidth) lassoCanvas.width = lassoWidth;
+  if (lassoCanvas.height !== lassoHeight) lassoCanvas.height = lassoHeight;
   cropBox.style.left = `${cropRect.x / stickerSourceImage.naturalWidth * 100}%`;
   cropBox.style.top = `${cropRect.y / stickerSourceImage.naturalHeight * 100}%`;
   cropBox.style.width = `${cropRect.size / stickerSourceImage.naturalWidth * 100}%`;
   cropBox.style.height = `${cropRect.size / stickerSourceImage.naturalHeight * 100}%`;
   cropBox.classList.toggle('circle', cropShape === 'circle');
+  cropBox.hidden = cropShape === 'manual';
+  lassoCanvas.hidden = cropShape !== 'manual';
+  if (cropShape === 'manual' && lassoPath.length > 1) drawLasso(lassoPointerId === null);
 }
 
 function clampCropRect() {
@@ -345,6 +359,108 @@ function updateCropSizeControl() {
   cropSizeValue.textContent = `${percent}%`;
 }
 
+function getLassoPoint(event) {
+  const rect = lassoCanvas.getBoundingClientRect();
+  return {
+    x: Math.max(0, Math.min(stickerSourceImage.naturalWidth,
+      (event.clientX - rect.left) / rect.width * stickerSourceImage.naturalWidth)),
+    y: Math.max(0, Math.min(stickerSourceImage.naturalHeight,
+      (event.clientY - rect.top) / rect.height * stickerSourceImage.naturalHeight)),
+  };
+}
+
+function drawLasso(closePath = false) {
+  const context = lassoCanvas.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, lassoCanvas.width, lassoCanvas.height);
+  if (lassoPath.length < 2) return;
+  const imageRect = cropPreview.getBoundingClientRect();
+  context.setTransform(
+    lassoCanvas.width / stickerSourceImage.naturalWidth, 0,
+    0, lassoCanvas.height / stickerSourceImage.naturalHeight, 0, 0,
+  );
+  context.lineWidth = Math.max(2, stickerSourceImage.naturalWidth / imageRect.width * 2.5);
+  context.lineJoin = 'round';
+  context.lineCap = 'round';
+  context.strokeStyle = '#f07655';
+  context.fillStyle = 'rgba(240,118,85,.18)';
+  if (closePath) {
+    context.save();
+    context.fillStyle = 'rgba(0,0,0,.48)';
+    context.beginPath();
+    context.rect(0, 0, stickerSourceImage.naturalWidth, stickerSourceImage.naturalHeight);
+    context.moveTo(lassoPath[0].x, lassoPath[0].y);
+    for (let index = 1; index < lassoPath.length; index++) {
+      context.lineTo(lassoPath[index].x, lassoPath[index].y);
+    }
+    context.closePath();
+    context.fill('evenodd');
+    context.restore();
+  }
+  context.beginPath();
+  context.moveTo(lassoPath[0].x, lassoPath[0].y);
+  for (let index = 1; index < lassoPath.length; index++) {
+    context.lineTo(lassoPath[index].x, lassoPath[index].y);
+  }
+  if (closePath) {
+    context.closePath();
+    context.fill();
+  }
+  context.stroke();
+}
+
+lassoCanvas.addEventListener('pointerdown', event => {
+  if (cropShape !== 'manual' || !stickerSourceImage) return;
+  event.preventDefault();
+  lassoPointerId = event.pointerId;
+  lassoPath = [getLassoPoint(event)];
+  lassoCanvas.setPointerCapture(event.pointerId);
+  const context = lassoCanvas.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, lassoCanvas.width, lassoCanvas.height);
+  cropStatus.textContent = 'Sigue el contorno con el dedo y suéltalo para cerrarlo.';
+});
+
+lassoCanvas.addEventListener('pointermove', event => {
+  if (event.pointerId !== lassoPointerId) return;
+  const point = getLassoPoint(event);
+  const previous = lassoPath[lassoPath.length - 1];
+  const context = lassoCanvas.getContext('2d');
+  const imageRect = cropPreview.getBoundingClientRect();
+  context.setTransform(
+    lassoCanvas.width / stickerSourceImage.naturalWidth, 0,
+    0, lassoCanvas.height / stickerSourceImage.naturalHeight, 0, 0,
+  );
+  context.lineWidth = Math.max(2, stickerSourceImage.naturalWidth / imageRect.width * 2.5);
+  context.lineJoin = 'round';
+  context.lineCap = 'round';
+  context.strokeStyle = '#f07655';
+  context.beginPath();
+  context.moveTo(previous.x, previous.y);
+  context.lineTo(point.x, point.y);
+  context.stroke();
+  lassoPath.push(point);
+});
+
+lassoCanvas.addEventListener('pointerup', event => {
+  if (event.pointerId !== lassoPointerId) return;
+  lassoPath.push(getLassoPoint(event));
+  lassoPointerId = null;
+  drawLasso(true);
+  cropStatus.textContent = lassoPath.length >= 3
+    ? 'Contorno listo. Usa el recorte para conservar el interior.'
+    : 'Traza un contorno más amplio alrededor de lo que quieres conservar.';
+});
+
+lassoCanvas.addEventListener('pointercancel', event => {
+  if (event.pointerId !== lassoPointerId) return;
+  lassoPointerId = null;
+  lassoPath = [];
+  const context = lassoCanvas.getContext('2d');
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.clearRect(0, 0, lassoCanvas.width, lassoCanvas.height);
+});
+
 cropSize.addEventListener('input', () => {
   if (!stickerSourceImage || !cropRect) return;
   const minDimension = Math.min(stickerSourceImage.naturalWidth, stickerSourceImage.naturalHeight);
@@ -361,13 +477,31 @@ function setCropShape(shape) {
   cropShape = shape;
   document.querySelector('#squareShape').classList.toggle('active', shape === 'square');
   document.querySelector('#circleShape').classList.toggle('active', shape === 'circle');
+  document.querySelector('#manualShape').classList.toggle('active', shape === 'manual');
   document.querySelector('#squareShape').setAttribute('aria-pressed', String(shape === 'square'));
   document.querySelector('#circleShape').setAttribute('aria-pressed', String(shape === 'circle'));
+  document.querySelector('#manualShape').setAttribute('aria-pressed', String(shape === 'manual'));
+  cropSizeLabel.hidden = shape === 'manual';
+  cropSize.hidden = shape === 'manual';
+  detectFaceButton.disabled = shape === 'manual';
+  cropStatus.textContent = shape === 'manual'
+    ? 'Traza con el dedo el contorno que quieres conservar.'
+    : 'El recorte se prepara en este dispositivo.';
+  cropIntro.textContent = shape === 'manual'
+    ? 'Dibuja con el dedo alrededor de la forma que quieres conservar.'
+    : 'Arrastra el marco sobre la parte que quieres conservar.';
+  lassoPath = [];
+  if (lassoCanvas.width && lassoCanvas.height) {
+    const context = lassoCanvas.getContext('2d');
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, lassoCanvas.width, lassoCanvas.height);
+  }
   syncCropBox();
 }
 
 document.querySelector('#squareShape').addEventListener('click', () => setCropShape('square'));
 document.querySelector('#circleShape').addEventListener('click', () => setCropShape('circle'));
+document.querySelector('#manualShape').addEventListener('click', () => setCropShape('manual'));
 
 detectFaceButton.addEventListener('click', async () => {
   if (!stickerSourceImage) return;
@@ -413,6 +547,7 @@ function closeCropEditor() {
   stickerSourceImage = null;
   cropRect = null;
   cropPointer = null;
+  lassoPointerId = null;
   stickerPicker.value = '';
 }
 
@@ -427,6 +562,41 @@ document.addEventListener('keydown', event => {
 
 document.querySelector('#applyCrop').addEventListener('click', async () => {
   if (!stickerSourceImage || !cropRect) return;
+  if (cropShape === 'manual') {
+    if (lassoPath.length < 3) {
+      cropStatus.textContent = 'Dibuja con el dedo un contorno cerrado antes de aplicarlo.';
+      return;
+    }
+    const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    for (const point of lassoPath) {
+      bounds.left = Math.min(bounds.left, point.x);
+      bounds.top = Math.min(bounds.top, point.y);
+      bounds.right = Math.max(bounds.right, point.x);
+      bounds.bottom = Math.max(bounds.bottom, point.y);
+    }
+    bounds.left = Math.max(0, Math.floor(bounds.left));
+    bounds.top = Math.max(0, Math.floor(bounds.top));
+    bounds.right = Math.min(stickerSourceImage.naturalWidth, Math.ceil(bounds.right));
+    bounds.bottom = Math.min(stickerSourceImage.naturalHeight, Math.ceil(bounds.bottom));
+    if (bounds.right - bounds.left < 8 || bounds.bottom - bounds.top < 8) {
+      cropStatus.textContent = 'Dibuja un contorno más amplio para que se pueda recortar.';
+      return;
+    }
+    const output = document.createElement('canvas');
+    output.width = bounds.right - bounds.left;
+    output.height = bounds.bottom - bounds.top;
+    const outputContext = output.getContext('2d');
+    outputContext.beginPath();
+    outputContext.moveTo(lassoPath[0].x - bounds.left, lassoPath[0].y - bounds.top);
+    for (let index = 1; index < lassoPath.length; index++) {
+      outputContext.lineTo(lassoPath[index].x - bounds.left, lassoPath[index].y - bounds.top);
+    }
+    outputContext.closePath();
+    outputContext.clip();
+    outputContext.drawImage(stickerSourceImage, -bounds.left, -bounds.top);
+    await finishCrop(output, 'manual');
+    return;
+  }
   const output = document.createElement('canvas');
   const side = Math.round(cropRect.size);
   output.width = side;
@@ -442,11 +612,15 @@ document.querySelector('#applyCrop').addEventListener('click', async () => {
     cropRect.x, cropRect.y, cropRect.size, cropRect.size,
     0, 0, side, side,
   );
+  await finishCrop(output, cropShape);
+});
+
+async function finishCrop(output, shape) {
   const cropped = new Image();
   cropped.src = output.toDataURL('image/png');
   await cropped.decode();
   stickerImage = cropped;
-  stickerShape = cropShape;
+  stickerShape = shape;
   closeCropEditor();
   stickerNode?.remove();
   stickerNode = document.createElement('img');
@@ -459,7 +633,7 @@ document.querySelector('#applyCrop').addEventListener('click', async () => {
   positionSticker();
   enableDrag(stickerNode);
   draw();
-});
+}
 
 function positionSticker() {
   if (!stickerNode) return;
