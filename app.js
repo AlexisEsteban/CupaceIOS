@@ -655,32 +655,84 @@ function syncStickerLayer() {
 }
 
 function enableDrag(element) {
-  let pointerId = null;
-  let startX = 0, startY = 0, originX = 0, originY = 0;
+  const pointers = new Map();
+  let gesture = null;
+
+  const beginGesture = () => {
+    if (pointers.size >= 2) {
+      const [first, second] = Array.from(pointers.values()).slice(0, 2);
+      const dx = second.x - first.x;
+      const dy = second.y - first.y;
+      gesture = {
+        mode: 'pinch',
+        distance: Math.max(1, Math.hypot(dx, dy)),
+        size: Number(stickerSize.value),
+        midpointX: (first.x + second.x) / 2,
+        midpointY: (first.y + second.y) / 2,
+        x: stickerPosition.x,
+        y: stickerPosition.y,
+      };
+      return;
+    }
+    const [pointer] = pointers.values();
+    if (!pointer) {
+      gesture = null;
+      return;
+    }
+    gesture = {
+      mode: 'drag',
+      startX: pointer.x,
+      startY: pointer.y,
+      x: stickerPosition.x,
+      y: stickerPosition.y,
+    };
+  };
+
   element.addEventListener('pointerdown', event => {
     event.preventDefault();
-    pointerId = event.pointerId;
-    element.setPointerCapture(pointerId);
-    startX = event.clientX;
-    startY = event.clientY;
-    originX = stickerPosition.x;
-    originY = stickerPosition.y;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    element.setPointerCapture(event.pointerId);
+    beginGesture();
   });
   element.addEventListener('pointermove', event => {
-    if (event.pointerId !== pointerId) return;
+    const pointer = pointers.get(event.pointerId);
+    if (!pointer) return;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
     const rect = stickerLayer.getBoundingClientRect();
-    stickerPosition.x = Math.max(0, Math.min(100, originX + (event.clientX - startX) / rect.width * 100));
-    stickerPosition.y = Math.max(0, Math.min(100, originY + (event.clientY - startY) / rect.height * 100));
+    if (gesture?.mode === 'pinch' && pointers.size >= 2) {
+      const [first, second] = Array.from(pointers.values()).slice(0, 2);
+      const distance = Math.max(1, Math.hypot(second.x - first.x, second.y - first.y));
+      const midpointX = (first.x + second.x) / 2;
+      const midpointY = (first.y + second.y) / 2;
+      setStickerSize(gesture.size * distance / gesture.distance);
+      stickerPosition.x = Math.max(0, Math.min(100, gesture.x + (midpointX - gesture.midpointX) / rect.width * 100));
+      stickerPosition.y = Math.max(0, Math.min(100, gesture.y + (midpointY - gesture.midpointY) / rect.height * 100));
+    } else if (gesture?.mode === 'drag' && pointers.size === 1) {
+      stickerPosition.x = Math.max(0, Math.min(100, gesture.x + (event.clientX - gesture.startX) / rect.width * 100));
+      stickerPosition.y = Math.max(0, Math.min(100, gesture.y + (event.clientY - gesture.startY) / rect.height * 100));
+    }
     positionSticker();
   });
-  element.addEventListener('pointerup', event => {
-    if (event.pointerId === pointerId) { pointerId = null; draw(); }
-  });
+  const endPointer = event => {
+    if (!pointers.has(event.pointerId)) return;
+    pointers.delete(event.pointerId);
+    beginGesture();
+    draw();
+  };
+  element.addEventListener('pointerup', endPointer);
+  element.addEventListener('pointercancel', endPointer);
+}
+
+function setStickerSize(size) {
+  const value = Math.max(Number(stickerSize.min), Math.min(Number(stickerSize.max), size));
+  stickerSize.value = String(Math.round(value));
+  sizeValue.textContent = `${stickerSize.value}%`;
+  if (stickerNode) stickerNode.style.width = `${stickerSize.value}%`;
 }
 
 stickerSize.addEventListener('input', () => {
-  sizeValue.textContent = `${stickerSize.value}%`;
-  if (stickerNode) stickerNode.style.width = `${stickerSize.value}%`;
+  setStickerSize(Number(stickerSize.value));
   draw();
 });
 
