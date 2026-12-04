@@ -524,20 +524,6 @@ function draw() {
   canvas.width = baseImage.naturalWidth;
   canvas.height = baseImage.naturalHeight;
   ctx.drawImage(baseImage, 0, 0);
-  if (stickerImage) {
-    const side = canvas.width * Number(stickerSize.value) / 100;
-    const aspect = stickerImage.naturalHeight / stickerImage.naturalWidth;
-    const width = side;
-    const height = side * aspect;
-    const x = canvas.width * stickerPosition.x / 100 - width / 2;
-    const y = canvas.height * stickerPosition.y / 100 - height / 2;
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.28)';
-    ctx.shadowBlur = canvas.width * .012;
-    ctx.shadowOffsetY = canvas.width * .005;
-    ctx.drawImage(stickerImage, x, y, width, height);
-    ctx.restore();
-  }
   requestAnimationFrame(syncStickerLayer);
 }
 
@@ -569,6 +555,22 @@ function roundedRect(context, x, y, width, height, radius) {
   context.arcTo(x, y + height, x, y, r);
   context.arcTo(x, y, x + width, y, r);
   context.closePath();
+}
+
+function drawSticker(context, width, height) {
+  if (!stickerImage) return;
+  const side = width * Number(stickerSize.value) / 100;
+  const aspect = stickerImage.naturalHeight / stickerImage.naturalWidth;
+  const stickerWidth = side;
+  const stickerHeight = side * aspect;
+  const x = width * stickerPosition.x / 100 - stickerWidth / 2;
+  const y = height * stickerPosition.y / 100 - stickerHeight / 2;
+  context.save();
+  context.shadowColor = 'rgba(0,0,0,.28)';
+  context.shadowBlur = width * .012;
+  context.shadowOffsetY = width * .005;
+  context.drawImage(stickerImage, x, y, stickerWidth, stickerHeight);
+  context.restore();
 }
 
 function drawCaption(context, width, height, text, key) {
@@ -630,6 +632,7 @@ function exportBlob() {
   output.height = canvas.height;
   const outputContext = output.getContext('2d');
   outputContext.drawImage(canvas, 0, 0);
+  drawSticker(outputContext, output.width, output.height);
   drawCaption(outputContext, output.width, output.height, topText.value, 'top');
   drawCaption(outputContext, output.width, output.height, bottomText.value, 'bottom');
   return new Promise(resolve => output.toBlob(resolve, 'image/png'));
